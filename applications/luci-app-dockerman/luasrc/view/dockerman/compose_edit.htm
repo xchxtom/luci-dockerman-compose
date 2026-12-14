@@ -1,0 +1,47 @@
+<%+header%>
+<%
+local res      = (resource or "/luci-static/resources")
+local api_url  = luci.dispatcher.build_url("admin/docker/compose_api")
+local list_url = luci.dispatcher.build_url("admin/docker/compose")
+local tk       = token or ""
+%>
+<link rel="stylesheet" href="<%=res%>/dockerman/compose.css" />
+
+<div class="dc-page" id="dc-app">
+
+	<h2 name="content">Compose 编辑</h2>
+
+	<div class="dc-edit-wrap">
+		<div class="dc-edit-bar">
+			<div class="dc-meta" id="dc-edit-path">…</div>
+			<div class="dc-bar-actions">
+				<button type="button" class="cbi-button" id="dc-edit-reload">重新加载</button>
+				<button type="button" class="cbi-button cbi-button-action" id="dc-edit-check">校验</button>
+				<button type="button" class="cbi-button cbi-button-apply" id="dc-edit-save">保存</button>
+				<button type="button" class="cbi-button cbi-button-add" id="dc-edit-start">保存并启动</button>
+				<a class="cbi-button" href="<%=list_url%>">返回列表</a>
+			</div>
+		</div>
+
+		<textarea class="dc-edit-textarea" id="dc-edit-content" spellcheck="false" wrap="off" placeholder="正在加载…"></textarea>
+
+		<div class="dc-edit-bar">
+			<div class="dc-edit-status" id="dc-edit-count">0 行 / 0 字符</div>
+			<div class="dc-edit-status" id="dc-edit-status"></div>
+		</div>
+	</div>
+
+</div>
+
+<script type="text/javascript" src="<%=res%>/dockerman/compose.js"></script>
+<script type="text/javascript">//<![CDATA[
+(function () {
+	DockermanCompose.initEdit({
+		api:   '<%=api_url%>',
+		list:  '<%=list_url%>',
+		token: '<%=tk%>'
+	});
+})();
+//]]></script>
+
+<%+footer%>

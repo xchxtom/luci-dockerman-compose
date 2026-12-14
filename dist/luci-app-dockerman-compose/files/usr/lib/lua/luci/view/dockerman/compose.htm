@@ -1,0 +1,193 @@
+<%+header%>
+<%
+local res       = (resource or "/luci-static/resources")
+local api_url   = luci.dispatcher.build_url("admin/docker/compose_api")
+local edit_url  = luci.dispatcher.build_url("admin/docker/compose_edit")
+local list_url  = luci.dispatcher.build_url("admin/docker/compose")
+local cfg_url   = luci.dispatcher.build_url("admin/docker/config")
+local tk        = token or ""
+%>
+<link rel="stylesheet" href="<%=res%>/dockerman/compose.css" />
+
+<div class="dc-page" id="dc-app">
+
+	<h2 name="content">Docker - Compose 编排</h2>
+
+	<div class="dc-bar">
+		<div class="dc-bar-info">
+			<span class="dc-tag">项目 <strong id="dc-count">0</strong> 个</span>
+			<span class="dc-tag">根目录 <span id="dc-root" style="font-family:'Courier New',monospace">…</span></span>
+			<a class="dc-tag" href="<%=cfg_url%>" title="修改 Compose 根目录 / 调用方式">设置</a>
+		</div>
+		<div class="dc-bar-actions">
+			<button type="button" class="cbi-button cbi-button-add" id="dc-new">＋ 新建编排</button>
+			<button type="button" class="cbi-button cbi-button-action" id="dc-upload">↑ 上传脚本</button>
+			<button type="button" class="cbi-button" id="dc-refresh">刷新</button>
+		</div>
+	</div>
+
+	<div class="dc-alert" id="dc-alert" hidden></div>
+
+	<div class="dc-grid" id="dc-grid">
+		<div class="dc-empty">正在加载…</div>
+	</div>
+
+	<!-- ============================ 新建编排 ============================ -->
+	<div class="dc-modal" id="dc-modal-new" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-new"></div>
+		<div class="dc-modal-box">
+			<div class="dc-modal-head">
+				<span>新建 Compose 编排</span>
+				<button type="button" class="dc-x" data-close="dc-modal-new">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<label class="dc-label" for="new-name">项目名称</label>
+				<input type="text" class="cbi-input-text" id="new-name" placeholder="例如 immich、alist，将作为项目目录名" autocomplete="off" />
+
+				<label class="dc-label" for="new-dir">保存位置</label>
+				<div class="dc-row">
+					<select class="cbi-input-select dc-grow" id="new-dir"></select>
+					<button type="button" class="cbi-button" id="new-browse">浏览…</button>
+				</div>
+				<div class="dc-row" id="new-custom-row" hidden>
+					<input type="text" class="cbi-input-text dc-grow" id="new-dir-custom" placeholder="/mnt/sda1/docker" autocomplete="off" />
+				</div>
+
+				<label class="dc-label" for="new-file">脚本文件名</label>
+				<input type="text" class="cbi-input-text" id="new-file" value="docker-compose.yml" autocomplete="off" />
+
+				<label class="dc-label">脚本内容
+					<select class="cbi-input-select" id="new-tpl" style="width:auto;margin-left:8px;display:inline-block">
+						<option value="blank">空白模板</option>
+						<option value="nginx">Nginx 示例</option>
+						<option value="mysql">MySQL 示例</option>
+						<option value="postgres">PostgreSQL 示例</option>
+						<option value="redis">Redis 示例</option>
+						<option value="alist">AList 示例</option>
+						<option value="webstack">静态站点示例</option>
+					</select>
+				</label>
+				<textarea class="dc-code" id="new-content" rows="14" spellcheck="false" placeholder="在此粘贴或输入 compose 脚本…"></textarea>
+				<div class="dc-hint" id="new-preview"></div>
+
+				<label class="dc-check"><input type="checkbox" id="new-start" checked="checked" /> 保存后立即构建并启动</label>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-new">取消</button>
+				<button type="button" class="cbi-button cbi-button-apply" id="new-save">保存</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 上传脚本 ============================ -->
+	<div class="dc-modal" id="dc-modal-up" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-up"></div>
+		<div class="dc-modal-box">
+			<div class="dc-modal-head">
+				<span>上传已有的 Compose 脚本</span>
+				<button type="button" class="dc-x" data-close="dc-modal-up">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<label class="dc-label" for="up-file">选择文件（可多选，如 compose 文件 + .env）</label>
+				<input type="file" id="up-file" multiple="multiple" accept=".yml,.yaml,.env,.txt,text/plain" />
+				<div class="dc-hint" id="up-list"></div>
+
+				<label class="dc-label" for="up-dir">保存位置</label>
+				<div class="dc-row">
+					<select class="cbi-input-select dc-grow" id="up-dir"></select>
+					<button type="button" class="cbi-button" id="up-browse">浏览…</button>
+				</div>
+				<div class="dc-row" id="up-custom-row" hidden>
+					<input type="text" class="cbi-input-text dc-grow" id="up-dir-custom" placeholder="/mnt/sda1/docker" autocomplete="off" />
+				</div>
+
+				<label class="dc-label" for="up-name">项目目录名（留空则直接放到所选目录）</label>
+				<input type="text" class="cbi-input-text" id="up-name" placeholder="例如 immich" autocomplete="off" />
+
+				<label class="dc-check"><input type="checkbox" id="up-start" checked="checked" /> 上传后立即构建并启动</label>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-up">取消</button>
+				<button type="button" class="cbi-button cbi-button-apply" id="up-save">上传</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 清理 / 删除 ============================ -->
+	<div class="dc-modal" id="dc-modal-del" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-del"></div>
+		<div class="dc-modal-box" style="max-width:520px">
+			<div class="dc-modal-head">
+				<span id="del-title">删除 Compose 项目</span>
+				<button type="button" class="dc-x" data-close="dc-modal-del">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<div class="dc-hint" style="font-family:'Courier New',monospace;word-break:break-all" id="del-path"></div>
+				<label class="dc-check" id="del-row-files"><input type="checkbox" id="del-files" checked="checked" /> 同时删除项目目录与 compose 脚本文件</label>
+				<label class="dc-check"><input type="checkbox" id="del-volumes" /> 同时删除数据卷（down -v，会删除容器内的持久化数据）</label>
+				<div class="dc-hint">操作会执行 <code>docker compose down --remove-orphans</code>，请确认已备份重要数据。</div>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-del">取消</button>
+				<button type="button" class="cbi-button cbi-button-remove" id="del-ok">删除</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 目录浏览 ============================ -->
+	<div class="dc-modal" id="dc-modal-brow" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-brow"></div>
+		<div class="dc-modal-box" style="max-width:640px">
+			<div class="dc-modal-head">
+				<span>选择保存目录</span>
+				<button type="button" class="dc-x" data-close="dc-modal-brow">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<div class="dc-row">
+					<input type="text" class="cbi-input-text dc-grow" id="brow-path" autocomplete="off" />
+					<button type="button" class="cbi-button" id="brow-go">前往</button>
+				</div>
+				<div class="dc-hint" id="brow-warn" hidden style="color:#d9534f">该目录不在可写入范围内，请选择 Compose 根目录或其子目录，或 /mnt 下的挂载点。</div>
+				<div class="dc-browser" id="brow-list"></div>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-brow">取消</button>
+				<button type="button" class="cbi-button cbi-button-apply" id="brow-pick">选择当前目录</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 日志抽屉 ============================ -->
+	<div class="dc-drawer" id="dc-drawer" hidden>
+		<div class="dc-drawer-head">
+			<div class="dc-tabs" id="dc-tabs">
+				<button type="button" data-tab="service" class="on">服务日志</button>
+				<button type="button" data-tab="job">操作日志</button>
+			</div>
+			<div class="dc-drawer-title" id="dc-drawer-title"></div>
+			<div class="dc-drawer-tools">
+				<span id="dc-job-state"></span>
+				<label><input type="checkbox" id="dc-log-auto" checked="checked" /> 自动刷新</label>
+				<button type="button" class="dc-btn" id="dc-log-clear">清屏</button>
+				<button type="button" class="dc-x" id="dc-drawer-close">×</button>
+			</div>
+		</div>
+		<pre class="dc-log" id="dc-log"></pre>
+	</div>
+
+</div>
+
+<script type="text/javascript" src="<%=res%>/dockerman/compose.js"></script>
+<script type="text/javascript">//<![CDATA[
+(function () {
+	DockermanCompose.init({
+		api:   '<%=api_url%>',
+		edit:  '<%=edit_url%>',
+		list:  '<%=list_url%>',
+		config:'<%=cfg_url%>',
+		token: '<%=tk%>'
+	});
+})();
+//]]></script>
+
+<%+footer%>

@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>luci-app-dockerman · Compose 编排（静态预览）</title>
+<style>
+html, body {
+	margin: 0; padding: 0;
+	background: #f4f5f7; color: #2b2b2b;
+	font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.preview-note {
+	background: #1f2937; color: #e5e7eb; font-size: 12.5px;
+	padding: 8px 18px; line-height: 1.7;
+}
+.preview-note b { color: #7dd3fc; }
+.preview-head {
+	display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+	background: #fff; border-bottom: 1px solid #e2e4e8;
+	padding: 10px 18px; font-size: 13px; color: #555;
+}
+.preview-head .brand { font-weight: 600; color: #1f2937; font-size: 14px; }
+.preview-head .tab { padding: 4px 10px; border-radius: 6px; }
+.preview-head .tab.on { background: #eef2ff; color: #2563eb; font-weight: 600; }
+.preview-body { max-width: 1280px; margin: 0 auto; padding: 18px 18px 40px; }
+/* ---------------------------------------------------------------------------
+   luci-app-dockerman / Docker Compose 编排界面样式
+   使用半透明叠加色，兼容 LuCI Bootstrap / Material 主题的明暗两种配色
+--------------------------------------------------------------------------- */
+
+.dc-page {
+	--dc-line: rgba(127, 127, 127, 0.28);
+	--dc-fill: rgba(127, 127, 127, 0.09);
+	--dc-fill-strong: rgba(127, 127, 127, 0.18);
+	--dc-text-dim: rgba(127, 127, 127, 0.95);
+	--dc-green: #2ea44f;
+	--dc-amber: #d98a1f;
+	--dc-red: #d9534f;
+	--dc-blue: #3b82f6;
+	--dc-radius: 10px;
+}
+
+.dc-page * {
+	box-sizing: border-box;
+}
+
+.dc-page code {
+	background: var(--dc-fill-strong);
+	padding: 1px 5px;
+	border-radius: 4px;
+	font-family: "Courier New", Consolas, monospace;
+	font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 工具栏 */
+
+.dc-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	justify-content: space-between;
+	margin: 4px 0 14px;
+}
+
+.dc-bar-info {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	font-size: 13px;
+	color: var(--dc-text-dim);
+}
+
+.dc-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 9px;
+	border-radius: 20px;
+	background: var(--dc-fill);
+	border: 1px solid var(--dc-line);
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.dc-bar-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.dc-bar-actions .cbi-button {
+	margin: 0;
+	min-height: 30px;
+}
+
+/* ---------------------------------------------------------------- 提示条 */
+
+.dc-alert {
+	margin: 0 0 14px;
+	padding: 10px 14px;
+	border-radius: var(--dc-radius);
+	border: 1px solid rgba(217, 83, 79, 0.5);
+	background: rgba(217, 83, 79, 0.12);
+	font-size: 13px;
+	line-height: 1.7;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.dc-alert.dc-alert-info {
+	border-color: rgba(59, 130, 246, 0.5);
+	background: rgba(59, 130, 246, 0.1);
+}
+
+.dc-alert code {
+	background: var(--dc-fill-strong);
+	padding: 1px 5px;
+	border-radius: 4px;
+	font-family: "Courier New", Consolas, monospace;
+}
+
+/* ---------------------------------------------------------------- 卡片 */
+
+.dc-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+	gap: 14px;
+	align-items: start;
+}
+
+.dc-card {
+	border: 1px solid var(--dc-line);
+	border-radius: var(--dc-radius);
+	background: var(--dc-fill);
+	padding: 12px 14px 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+	transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.dc-card:hover {
+	border-color: rgba(127, 127, 127, 0.55);
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.dc-card-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	justify-content: space-between;
+}
+
+.dc-card-name {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 15px;
+	font-weight: 600;
+	word-break: break-all;
+	line-height: 1.35;
+}
+
+.dc-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: 0 0 auto;
+	background: #9aa0a6;
+}
+
+.dc-dot.ok { background: var(--dc-green); box-shadow: 0 0 0 3px rgba(46, 163, 79, 0.18); }
+.dc-dot.warn { background: var(--dc-amber); box-shadow: 0 0 0 3px rgba(217, 138, 31, 0.18); }
+.dc-dot.off { background: #9aa0a6; }
+.dc-dot.none { background: rgba(127, 127, 127, 0.45); }
+
+.dc-badge {
+	font-size: 12px;
+	padding: 2px 8px;
+	border-radius: 20px;
+	white-space: nowrap;
+	border: 1px solid transparent;
+}
+
+.dc-badge.ok { color: var(--dc-green); background: rgba(46, 163, 79, 0.12); border-color: rgba(46, 163, 79, 0.35); }
+.dc-badge.warn { color: var(--dc-amber); background: rgba(217, 138, 31, 0.12); border-color: rgba(217, 138, 31, 0.35); }
+.dc-badge.off { color: var(--dc-text-dim); background: var(--dc-fill); border-color: var(--dc-line); }
+.dc-badge.none { color: var(--dc-text-dim); background: var(--dc-fill); border-color: var(--dc-line); }
+
+.dc-path {
+	font-family: "Courier New", Consolas, monospace;
+	font-size: 12px;
+	color: var(--dc-text-dim);
+	word-break: break-all;
+	line-height: 1.5;
+}
+
+.dc-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-height: 22px;
+}
+
+.dc-chip {
+	font-size: 12px;
+	padding: 1px 8px;
+	border-radius: 6px;
+	background: var(--dc-fill-strong);
+	border: 1px solid var(--dc-line);
+	line-height: 1.7;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dc-chip.ok { border-color: rgba(46, 163, 79, 0.45); }
+.dc-chip.warn { border-color: rgba(217, 138, 31, 0.45); }
+.dc-chip.off { opacity: .68; }
+
+.dc-jobline {
+	font-size: 12px;
+	color: var(--dc-amber);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.dc-jobline .dc-spin {
+	width: 11px;
+	height: 11px;
+	border: 2px solid rgba(217, 138, 31, 0.35);
+	border-top-color: var(--dc-amber);
+	border-radius: 50%;
+	animation: dc-spin .8s linear infinite;
+}
+
+@keyframes dc-spin {
+	to { transform: rotate(360deg); }
+}
+
+.dc-card-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	border-top: 1px dashed var(--dc-line);
+	padding-top: 9px;
+	margin-top: 1px;
+}
+
+.dc-btn {
+	font-size: 12px;
+	line-height: 1.6;
+	padding: 3px 9px;
+	border-radius: 6px;
+	border: 1px solid var(--dc-line);
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	transition: background .15s ease, border-color .15s ease;
+	white-space: nowrap;
+}
+
+.dc-btn:hover { background: var(--dc-fill-strong); }
+.dc-btn:disabled { opacity: .45; cursor: not-allowed; }
+.dc-btn.primary { border-color: rgba(46, 163, 79, 0.55); color: var(--dc-green); }
+.dc-btn.primary:hover { background: rgba(46, 163, 79, 0.14); }
+.dc-btn.danger { border-color: rgba(217, 83, 79, 0.5); color: var(--dc-red); }
+.dc-btn.danger:hover { background: rgba(217, 83, 79, 0.14); }
+
+.dc-empty {
+	grid-column: 1 / -1;
+	border: 1px dashed var(--dc-line);
+	border-radius: var(--dc-radius);
+	padding: 40px 20px;
+	text-align: center;
+	color: var(--dc-text-dim);
+	font-size: 13px;
+	line-height: 2;
+}
+
+.dc-empty strong { font-size: 14px; }
+
+/* ---------------------------------------------------------------- 弹窗 */
+
+.dc-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 9000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+}
+
+.dc-modal[hidden] { display: none; }
+
+.dc-modal-mask {
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.5);
+}
+
+.dc-modal-box {
+	position: relative;
+	width: 100%;
+	max-width: 720px;
+	max-height: 90vh;
+	display: flex;
+	flex-direction: column;
+	border-radius: 12px;
+	background: var(--dc-surface, #fff);
+	color: var(--dc-fg, inherit);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+	overflow: hidden;
+}
+
+.dc-page .dc-modal-box {
+	background: var(--dc-surface, #fff);
+}
+
+.dc-modal-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12px 16px;
+	border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+	font-weight: 600;
+	font-size: 15px;
+}
+
+.dc-modal-body {
+	padding: 14px 16px;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.dc-modal-body label.dc-label {
+	font-size: 13px;
+	margin-top: 6px;
+	color: var(--dc-text-dim);
+}
+
+.dc-modal-body .cbi-input-text,
+.dc-modal-body .cbi-input-select,
+.dc-modal-body textarea {
+	width: 100%;
+	max-width: 100%;
+}
+
+.dc-modal-foot {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 11px 16px;
+	border-top: 1px solid rgba(127, 127, 127, 0.25);
+}
+
+.dc-x {
+	background: transparent;
+	border: 0;
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+	color: inherit;
+	opacity: .6;
+	padding: 0 4px;
+}
+
+.dc-x:hover { opacity: 1; }
+
+.dc-row {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.dc-row > * { flex: 0 0 auto; }
+.dc-row > .dc-grow { flex: 1 1 auto; min-width: 0; }
+
+.dc-check {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	margin-top: 8px;
+	color: inherit;
+}
+
+.dc-code {
+	width: 100%;
+	min-height: 240px;
+	font-family: "Courier New", Consolas, monospace;
+	font-size: 12.5px;
+	line-height: 1.55;
+	tab-size: 2;
+	white-space: pre;
+	overflow: auto;
+	resize: vertical;
+	padding: 10px;
+	border-radius: 8px;
+	border: 1px solid rgba(127, 127, 127, 0.4);
+	background: rgba(127, 127, 127, 0.06);
+	color: inherit;
+}
+
+.dc-hint {
+	font-size: 12px;
+	color: var(--dc-text-dim);
+	line-height: 1.6;
+}
+
+/* ---------------------------------------------------------------- 目录选择器 */
+
+.dc-browser {
+	max-height: 46vh;
+	overflow: auto;
+	border: 1px solid rgba(127, 127, 127, 0.3);
+	border-radius: 8px;
+}
+
+.dc-browser .dc-brow-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 12px;
+	border-bottom: 1px solid rgba(127, 127, 127, 0.16);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.dc-browser .dc-brow-row:hover { background: rgba(127, 127, 127, 0.12); }
+.dc-browser .dc-brow-row:last-child { border-bottom: 0; }
+.dc-browser .dc-brow-row .dc-brow-ico { opacity: .75; width: 16px; text-align: center; }
+
+/* ---------------------------------------------------------------- 日志抽屉 */
+
+.dc-drawer {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 9500;
+	height: 46vh;
+	min-height: 240px;
+	display: flex;
+	flex-direction: column;
+	background: var(--dc-surface, #fff);
+	color: var(--dc-fg, inherit);
+	border-top: 2px solid rgba(127, 127, 127, 0.35);
+	box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
+}
+
+.dc-drawer[hidden] { display: none; }
+
+.dc-drawer-head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 14px;
+	border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+	flex: 0 0 auto;
+}
+
+.dc-tabs { display: flex; gap: 4px; }
+
+.dc-tabs button {
+	border: 1px solid rgba(127, 127, 127, 0.3);
+	border-bottom: 0;
+	background: transparent;
+	color: inherit;
+	font-size: 12.5px;
+	padding: 4px 12px;
+	border-radius: 6px 6px 0 0;
+	cursor: pointer;
+	opacity: .7;
+}
+
+.dc-tabs button.on {
+	opacity: 1;
+	font-weight: 600;
+	background: rgba(127, 127, 127, 0.14);
+}
+
+.dc-drawer-title {
+	flex: 1 1 auto;
+	font-size: 12.5px;
+	color: var(--dc-text-dim);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dc-drawer-tools {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 12px;
+}
+
+.dc-drawer-tools label {
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
+	cursor: pointer;
+}
+
+.dc-log {
+	flex: 1 1 auto;
+	margin: 0;
+	padding: 10px 14px;
+	overflow: auto;
+	background: rgba(20, 20, 20, 0.92);
+	color: #d7dde3;
+	font-family: "Courier New", Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.55;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.dc-toast {
+	position: fixed;
+	right: 18px;
+	top: 18px;
+	z-index: 9999;
+	max-width: 420px;
+	padding: 10px 14px;
+	border-radius: 8px;
+	font-size: 13px;
+	line-height: 1.6;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+	background: #2ea44f;
+	color: #fff;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.dc-toast.err { background: #d9534f; }
+.dc-toast.warn { background: #d98a1f; }
+
+/* ---------------------------------------------------------------- 编辑器页面 */
+
+.dc-edit-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-bottom: 20px;
+}
+
+.dc-edit-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.dc-edit-bar .dc-meta {
+	font-family: "Courier New", Consolas, monospace;
+	font-size: 12.5px;
+	color: var(--dc-text-dim);
+	word-break: break-all;
+}
+
+.dc-edit-textarea {
+	width: 100%;
+	min-height: 58vh;
+	font-family: "Courier New", Consolas, monospace;
+	font-size: 13px;
+	line-height: 1.6;
+	tab-size: 2;
+	padding: 12px;
+	border-radius: 10px;
+	border: 1px solid rgba(127, 127, 127, 0.4);
+	background: rgba(127, 127, 127, 0.06);
+	color: inherit;
+	white-space: pre;
+	overflow: auto;
+	resize: vertical;
+}
+
+.dc-edit-status {
+	font-size: 12px;
+	color: var(--dc-text-dim);
+}
+
+@media (max-width: 560px) {
+	.dc-grid { grid-template-columns: 1fr; }
+	.dc-drawer { height: 60vh; }
+}
+
+</style>
+</head>
+<body>
+<div class="preview-note">
+	<b>静态预览</b>：数据为模拟数据（不连接路由器）。真实页面在路由器 LuCI 的「Docker → Compose 编排」，功能与交互一致。
+</div>
+<div class="preview-head">
+	<span class="brand">Docker</span>
+	<span class="tab">概览</span>
+	<span class="tab">容器</span>
+	<span class="tab on">Compose 编排</span>
+	<span class="tab">镜像</span>
+	<span class="tab">网络</span>
+	<span class="tab">存储卷</span>
+	<span class="tab">设置</span>
+</div>
+<div class="preview-body">
+
+
+
+
+<div class="dc-page" id="dc-app">
+
+	<h2 name="content">Docker - Compose 编排</h2>
+
+	<div class="dc-bar">
+		<div class="dc-bar-info">
+			<span class="dc-tag">项目 <strong id="dc-count">0</strong> 个</span>
+			<span class="dc-tag">根目录 <span id="dc-root" style="font-family:'Courier New',monospace">…</span></span>
+			<a class="dc-tag" href="" title="修改 Compose 根目录 / 调用方式">设置</a>
+		</div>
+		<div class="dc-bar-actions">
+			<button type="button" class="cbi-button cbi-button-add" id="dc-new">＋ 新建编排</button>
+			<button type="button" class="cbi-button cbi-button-action" id="dc-upload">↑ 上传脚本</button>
+			<button type="button" class="cbi-button" id="dc-refresh">刷新</button>
+		</div>
+	</div>
+
+	<div class="dc-alert" id="dc-alert" hidden></div>
+
+	<div class="dc-grid" id="dc-grid">
+		<div class="dc-empty">正在加载…</div>
+	</div>
+
+	<!-- ============================ 新建编排 ============================ -->
+	<div class="dc-modal" id="dc-modal-new" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-new"></div>
+		<div class="dc-modal-box">
+			<div class="dc-modal-head">
+				<span>新建 Compose 编排</span>
+				<button type="button" class="dc-x" data-close="dc-modal-new">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<label class="dc-label" for="new-name">项目名称</label>
+				<input type="text" class="cbi-input-text" id="new-name" placeholder="例如 immich、alist，将作为项目目录名" autocomplete="off" />
+
+				<label class="dc-label" for="new-dir">保存位置</label>
+				<div class="dc-row">
+					<select class="cbi-input-select dc-grow" id="new-dir"></select>
+					<button type="button" class="cbi-button" id="new-browse">浏览…</button>
+				</div>
+				<div class="dc-row" id="new-custom-row" hidden>
+					<input type="text" class="cbi-input-text dc-grow" id="new-dir-custom" placeholder="/mnt/sda1/docker" autocomplete="off" />
+				</div>
+
+				<label class="dc-label" for="new-file">脚本文件名</label>
+				<input type="text" class="cbi-input-text" id="new-file" value="docker-compose.yml" autocomplete="off" />
+
+				<label class="dc-label">脚本内容
+					<select class="cbi-input-select" id="new-tpl" style="width:auto;margin-left:8px;display:inline-block">
+						<option value="blank">空白模板</option>
+						<option value="nginx">Nginx 示例</option>
+						<option value="mysql">MySQL 示例</option>
+						<option value="postgres">PostgreSQL 示例</option>
+						<option value="redis">Redis 示例</option>
+						<option value="alist">AList 示例</option>
+						<option value="webstack">静态站点示例</option>
+					</select>
+				</label>
+				<textarea class="dc-code" id="new-content" rows="14" spellcheck="false" placeholder="在此粘贴或输入 compose 脚本…"></textarea>
+				<div class="dc-hint" id="new-preview"></div>
+
+				<label class="dc-check"><input type="checkbox" id="new-start" checked="checked" /> 保存后立即构建并启动</label>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-new">取消</button>
+				<button type="button" class="cbi-button cbi-button-apply" id="new-save">保存</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 上传脚本 ============================ -->
+	<div class="dc-modal" id="dc-modal-up" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-up"></div>
+		<div class="dc-modal-box">
+			<div class="dc-modal-head">
+				<span>上传已有的 Compose 脚本</span>
+				<button type="button" class="dc-x" data-close="dc-modal-up">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<label class="dc-label" for="up-file">选择文件（可多选，如 compose 文件 + .env）</label>
+				<input type="file" id="up-file" multiple="multiple" accept=".yml,.yaml,.env,.txt,text/plain" />
+				<div class="dc-hint" id="up-list"></div>
+
+				<label class="dc-label" for="up-dir">保存位置</label>
+				<div class="dc-row">
+					<select class="cbi-input-select dc-grow" id="up-dir"></select>
+					<button type="button" class="cbi-button" id="up-browse">浏览…</button>
+				</div>
+				<div class="dc-row" id="up-custom-row" hidden>
+					<input type="text" class="cbi-input-text dc-grow" id="up-dir-custom" placeholder="/mnt/sda1/docker" autocomplete="off" />
+				</div>
+
+				<label class="dc-label" for="up-name">项目目录名（留空则直接放到所选目录）</label>
+				<input type="text" class="cbi-input-text" id="up-name" placeholder="例如 immich" autocomplete="off" />
+
+				<label class="dc-check"><input type="checkbox" id="up-start" checked="checked" /> 上传后立即构建并启动</label>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-up">取消</button>
+				<button type="button" class="cbi-button cbi-button-apply" id="up-save">上传</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 清理 / 删除 ============================ -->
+	<div class="dc-modal" id="dc-modal-del" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-del"></div>
+		<div class="dc-modal-box" style="max-width:520px">
+			<div class="dc-modal-head">
+				<span id="del-title">删除 Compose 项目</span>
+				<button type="button" class="dc-x" data-close="dc-modal-del">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<div class="dc-hint" style="font-family:'Courier New',monospace;word-break:break-all" id="del-path"></div>
+				<label class="dc-check" id="del-row-files"><input type="checkbox" id="del-files" checked="checked" /> 同时删除项目目录与 compose 脚本文件</label>
+				<label class="dc-check"><input type="checkbox" id="del-volumes" /> 同时删除数据卷（down -v，会删除容器内的持久化数据）</label>
+				<div class="dc-hint">操作会执行 <code>docker compose down --remove-orphans</code>，请确认已备份重要数据。</div>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-del">取消</button>
+				<button type="button" class="cbi-button cbi-button-remove" id="del-ok">删除</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 目录浏览 ============================ -->
+	<div class="dc-modal" id="dc-modal-brow" hidden>
+		<div class="dc-modal-mask" data-close="dc-modal-brow"></div>
+		<div class="dc-modal-box" style="max-width:640px">
+			<div class="dc-modal-head">
+				<span>选择保存目录</span>
+				<button type="button" class="dc-x" data-close="dc-modal-brow">×</button>
+			</div>
+			<div class="dc-modal-body">
+				<div class="dc-row">
+					<input type="text" class="cbi-input-text dc-grow" id="brow-path" autocomplete="off" />
+					<button type="button" class="cbi-button" id="brow-go">前往</button>
+				</div>
+				<div class="dc-hint" id="brow-warn" hidden style="color:#d9534f">该目录不在可写入范围内，请选择 Compose 根目录或其子目录，或 /mnt 下的挂载点。</div>
+				<div class="dc-browser" id="brow-list"></div>
+			</div>
+			<div class="dc-modal-foot">
+				<button type="button" class="cbi-button cbi-button-reset" data-close="dc-modal-brow">取消</button>
+				<button type="button" class="cbi-button cbi-button-apply" id="brow-pick">选择当前目录</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================ 日志抽屉 ============================ -->
+	<div class="dc-drawer" id="dc-drawer" hidden>
+		<div class="dc-drawer-head">
+			<div class="dc-tabs" id="dc-tabs">
+				<button type="button" data-tab="service" class="on">服务日志</button>
+				<button type="button" data-tab="job">操作日志</button>
+			</div>
+			<div class="dc-drawer-title" id="dc-drawer-title"></div>
+			<div class="dc-drawer-tools">
+				<span id="dc-job-state"></span>
+				<label><input type="checkbox" id="dc-log-auto" checked="checked" /> 自动刷新</label>
+				<button type="button" class="dc-btn" id="dc-log-clear">清屏</button>
+				<button type="button" class="dc-x" id="dc-drawer-close">×</button>
+			</div>
+		</div>
+		<pre class="dc-log" id="dc-log"></pre>
+	</div>
+
+</div>
+
+
+
+
+
+
+</div>
+<script>
+
+/* ---------------- 静态预览用的模拟接口 ---------------- */
+(function () {
+	var PROJECTS = [
+		{
+			name: 'immich', key: 'immich', dir: '/root/docker-compose/immich',
+			file: 'docker-compose.yml',
+			files: [{ name: '.env', size: 96 }, { name: 'docker-compose.yml', size: 1284 }],
+			status: {
+				total: 4, running: 4, state: 'running',
+				containers: [
+					{ name: 'immich_server', service: 'server', state: 'running', status: 'Up 3 hours', image: 'ghcr.io/immich-app/immich-server:v1.119' },
+					{ name: 'immich_ml', service: 'machine-learning', state: 'running', status: 'Up 3 hours', image: 'immich-machine-learning' },
+					{ name: 'immich_redis', service: 'redis', state: 'running', status: 'Up 3 hours', image: 'redis:6.2-alpine' },
+					{ name: 'immich_postgres', service: 'database', state: 'running', status: 'Up 3 hours', image: 'pgvea:14' }
+				]
+			},
+			job: { running: false, state: 'done', rc: 0, action: 'up' }
+		},
+		{
+			name: 'alist', key: 'alist', dir: '/root/docker-compose/alist',
+			file: 'compose.yaml',
+			files: [{ name: 'compose.yaml', size: 402 }],
+			status: {
+				total: 2, running: 1, state: 'partial',
+				containers: [
+					{ name: 'alist', service: 'alist', state: 'running', status: 'Up 12 minutes', image: 'xhofe/alist:latest' },
+					{ name: 'alist-meta', service: 'meta', state: 'exited', status: 'Exited (0) 12 minutes ago', image: 'busybox' }
+				]
+			},
+			job: { running: false, state: 'idle' }
+		},
+		{
+			name: 'webstack', key: 'webstack', dir: '/root/docker-compose/webstack',
+			file: 'docker-compose.yml',
+			files: [{ name: 'docker-compose.yml', size: 512 }],
+			status: { total: 0, running: 0, state: 'none', containers: [] },
+			job: { running: false, state: 'idle' }
+		},
+		{
+			name: 'qinglong', key: 'qinglong', dir: '/root/docker-compose/qinglong',
+			file: 'docker-compose.yml',
+			files: [{ name: 'docker-compose.yml', size: 640 }],
+			status: {
+				total: 1, running: 0, state: 'stopped',
+				containers: [
+					{ name: 'qinglong', service: 'qinglong', state: 'exited', status: 'Exited (143) 2 days ago', image: 'whyour/qinglong:latest' }
+				]
+			},
+			job: { running: false, state: 'failed', rc: 1, action: 'build' }
+		}
+	];
+
+	var LOG_TEXT = [
+		'[静态预览] 这是日志面板，真实环境中会实时显示 docker compose 的输出。',
+		'',
+		'[+] Building 3.2s (8/8) FINISHED',
+		' => [internal] load build definition from Dockerfile            0.1s',
+		' => [1/4] FROM docker.io/library/nginx:alpine                  0.9s',
+		' => [2/4] COPY ./html /usr/share/nginx/html                    0.2s',
+		' => [3/4] COPY ./conf.d /etc/nginx/conf.d                      0.1s',
+		' => exporting to image                                         0.4s',
+		'',
+		'[+] Running 3/3',
+		' ✔ Network webstack_default  Created                           0.1s',
+		' ✔ Container webstack-app-1  Started                           0.6s',
+		' ✔ Container webstack-db-1   Started                           0.8s',
+		''
+	].join('\n');
+
+	var JOB_LOG = LOG_TEXT + '\n✔ 执行完成\n';
+
+	function json(obj) {
+		return Promise.resolve({
+			ok: true, status: 200,
+			text: function () { return Promise.resolve(JSON.stringify(obj)); }
+		});
+	}
+
+	window.fetch = function (url) {
+		var cmd = (url.match(/cmd=([a-z]+)/) || [])[1];
+		function qs(k) {
+			var m = url.match(new RegExp('[?&]' + k + '=([^&]*)'));
+			return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+		}
+
+		if (cmd === 'list') {
+			return json({
+				ok: true, root: '/root/docker-compose', docker: true,
+				compose: { ok: true, label: 'docker compose', version: 'Docker Compose version v2.24.0' },
+				projects: PROJECTS
+			});
+		}
+		if (cmd === 'dirs') {
+			return json({
+				ok: true, root: '/root/docker-compose',
+				dirs: [
+					{ path: '/root/docker-compose', label: '/root/docker-compose（Compose 根目录）' },
+					{ path: '/root/docker-compose/immich', label: '/root/docker-compose/immich' },
+					{ path: '/root/docker-compose/alist', label: '/root/docker-compose/alist' },
+					{ path: '/mnt/sda1/docker', label: '/mnt/sda1/docker' }
+				]
+			});
+		}
+		if (cmd === 'browse') {
+			var path = qs('path') || '/';
+			var dirs;
+			if (path === '/') dirs = [{ name: 'root', path: '/root' }, { name: 'mnt', path: '/mnt' }];
+			else if (path === '/root') dirs = [{ name: 'docker-compose', path: '/root/docker-compose' }];
+			else dirs = [{ name: 'immich', path: path + '/immich' }, { name: 'alist', path: path + '/alist' }];
+			return json({ ok: true, path: path, parent: '/', writable: true, dirs: dirs });
+		}
+		if (cmd === 'read') {
+			return json({
+				ok: true,
+				content: 'services:\n  app:\n    image: nginx:alpine\n    container_name: webstack\n    restart: unless-stopped\n    ports:\n      - "8080:80"\n    volumes:\n      - ./html:/usr/share/nginx/html\n',
+				dir: qs('dir'), file: qs('file')
+			});
+		}
+		if (cmd === 'logs') return json({ ok: true, text: LOG_TEXT });
+		if (cmd === 'job') {
+			var offset = parseInt(qs('offset') || '0', 10) || 0;
+			var chunk = JOB_LOG.slice(offset, offset + 120);
+			var next = offset + 120;
+			var done = next >= JOB_LOG.length;
+			return json({
+				ok: true, text: chunk, offset: next,
+				job: { running: !done, state: done ? 'done' : 'running', rc: done ? 0 : null, action: 'up', action_label: '启动' }
+			});
+		}
+		if (cmd === 'check') return json({ ok: true, valid: true, output: '' });
+		if (cmd === 'action' || cmd === 'save' || cmd === 'delete') {
+			return json({ ok: true, saved: true, job: 'mock', started: true, label: '启动' });
+		}
+		return json({ ok: true });
+	};
+})();
+
+</script>
+<script>
+/* ---------------------------------------------------------------------------
+ * luci-app-dockerman / Docker Compose 编排前端逻辑
+ * ------------------------------------------------------------------------- */
+(function () {
+	'use strict';
+
+	var cfg = { api: '', edit: '', list: '', config: '', token: '' };
+
+	var S = {
+		projects: [],
+		dirs: [],
+		root: '',
+		composeOk: true,
+		composeLabel: '',
+		dockerOk: true,
+		drawer: { dir: '', file: '', tab: 'service' },
+		jobOffset: 0,
+		jobTimer: null,
+		logTimer: null,
+		browse: { path: '/', target: null },
+		del: { dir: '', file: '', mode: 'delete' },
+		edit: { dir: '', file: '' },
+		busy: false
+	};
+
+	var TEMPLATES = {
+		blank: '',
+		nginx: [
+			'services:',
+			'  nginx:',
+			'    image: nginx:alpine',
+			'    container_name: nginx',
+			'    restart: unless-stopped',
+			'    ports:',
+			'      - "8080:80"',
+			'    volumes:',
+			'      - ./html:/usr/share/nginx/html',
+			'      - ./conf.d:/etc/nginx/conf.d',
+			'    environment:',
+			'      TZ: Asia/Shanghai'
+		].join('\n'),
+		mysql: [
+			'services:',
+			'  mysql:',
+			'    image: mysql:8.0',
+			'    container_name: mysql',
+			'    restart: unless-stopped',
+			'    ports:',
+			'      - "3306:3306"',
+			'    environment:',
+			'      MYSQL_ROOT_PASSWORD: change_me',
+			'      TZ: Asia/Shanghai',
+			'    volumes:',
+			'      - ./data:/var/lib/mysql'
+		].join('\n'),
+		redis: [
+			'services:',
+			'  redis:',
+			'    image: redis:alpine',
+			'    container_name: redis',
+			'    restart: unless-stopped',
+			'    ports:',
+			'      - "6379:6379"',
+			'    command: redis-server --appendonly yes',
+			'    volumes:',
+			'      - ./data:/data'
+		].join('\n'),
+		postgres: [
+			'services:',
+			'  postgres:',
+			'    image: postgres:16-alpine',
+			'    container_name: postgres',
+			'    restart: unless-stopped',
+			'    ports:',
+			'      - "5432:5432"',
+			'    environment:',
+			'      POSTGRES_PASSWORD: change_me',
+			'      TZ: Asia/Shanghai',
+			'    volumes:',
+			'      - ./data:/var/lib/postgresql/data'
+		].join('\n'),
+		alist: [
+			'services:',
+			'  alist:',
+			'    image: xhofe/alist:latest',
+			'    container_name: alist',
+			'    restart: unless-stopped',
+			'    ports:',
+			'      - "5244:5244"',
+			'    volumes:',
+			'      - ./data:/opt/alist/data',
+			'    environment:',
+			'      PUID: 0',
+			'      PGID: 0',
+			'      UMASK: 022'
+		].join('\n'),
+		webstack: [
+			'services:',
+			'  app:',
+			'    image: nginx:alpine',
+			'    container_name: webstack',
+			'    restart: unless-stopped',
+			'    ports:',
+			'      - "8090:80"',
+			'    volumes:',
+			'      - ./www:/usr/share/nginx/html:ro'
+		].join('\n')
+	};
+
+	/* ------------------------------------------------------------- 基础工具 */
+
+	function $(sel, root) { return (root || document).querySelector(sel); }
+	function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+	function esc(s) {
+		return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+		});
+	}
+
+	/* Lua 端空数组会被序列化成 {}，这里统一转成数组 */
+	function arr(v) {
+		if (Array.isArray(v)) return v;
+		if (!v || typeof v !== 'object') return [];
+		var out = [];
+		Object.keys(v).forEach(function (k) { out.push(v[k]); });
+		return out;
+	}
+
+	function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+
+	function token() {
+		return cfg.token || (window.L && L.env && L.env.token) || '';
+	}
+
+	function on(el, ev, fn) {
+		if (el) el.addEventListener(ev, fn);
+	}
+
+	function fmtSize(n) {
+		n = Number(n) || 0;
+		if (n > 1048576) return (n / 1048576).toFixed(1) + ' MB';
+		if (n > 1024) return (n / 1024).toFixed(1) + ' KB';
+		return n + ' B';
+	}
+
+	function toast(msg, type) {
+		var el = document.createElement('div');
+		el.className = 'dc-toast' + (type ? ' ' + type : '');
+		el.textContent = msg;
+		document.body.appendChild(el);
+		window.setTimeout(function () {
+			if (el.parentNode) el.parentNode.removeChild(el);
+		}, type === 'err' ? 9000 : 3500);
+	}
+
+	/* 依据主题背景推算弹窗 / 抽屉的底色，兼容明暗主题 */
+	function applyTheme() {
+		var page = $('.dc-page');
+		if (!page) return;
+		try {
+			var bg = getComputedStyle(document.body).backgroundColor || '';
+			var m = bg.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+			var dark = false;
+			if (m) {
+				var lum = (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]);
+				dark = lum < 128;
+			} else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+				dark = true;
+			}
+			page.style.setProperty('--dc-surface', dark ? '#1d1f21' : '#ffffff');
+			page.style.setProperty('--dc-fg', dark ? '#e6e6e6' : '#222222');
+		} catch (e) { /* ignore */ }
+	}
+
+	/* ------------------------------------------------------------- 请求封装 */
+
+	function req(method, cmd, params) {
+		var url = cfg.api + '?cmd=' + encodeURIComponent(cmd);
+		var opts = { method: method, credentials: 'same-origin', headers: {} };
+
+		if (method === 'POST') {
+			var body = new URLSearchParams();
+			Object.keys(params || {}).forEach(function (k) {
+				if (params[k] !== undefined && params[k] !== null) body.append(k, params[k]);
+			});
+			if (token()) body.append('token', token());
+			opts.body = body;
+			opts.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+		} else if (params) {
+			var qs = new URLSearchParams();
+			Object.keys(params).forEach(function (k) {
+				if (params[k] !== undefined && params[k] !== null) qs.append(k, params[k]);
+			});
+			var str = qs.toString();
+			if (str) url += '&' + str;
+		}
+
+		return fetch(url, opts).then(function (res) {
+			return res.text().then(function (text) {
+				var json = null;
+				try { json = JSON.parse(text); } catch (e) { json = null; }
+				if (!json) {
+					throw new Error('服务器返回异常（' + res.status + '）：' + text.slice(0, 200));
+				}
+				if (json.ok === false) throw new Error(json.error || '操作失败');
+				return json;
+			});
+		});
+	}
+
+	/* ------------------------------------------------------------- 列表渲染 */
+
+	function stateMeta(st) {
+		var map = {
+			running: { cls: 'ok', text: '运行中' },
+			partial: { cls: 'warn', text: '部分运行' },
+			stopped: { cls: 'off', text: '已停止' },
+			none: { cls: 'none', text: '未创建' }
+		};
+		return map[st.state] || map.none;
+	}
+
+	function cardHtml(p) {
+		var st = p.status || { total: 0, running: 0, state: 'none' };
+		var containers = arr(st.containers);
+		var files = arr(p.files);
+		st.total = num(st.total);
+		st.running = num(st.running);
+		if (!st.state) st.state = containers.length ? 'stopped' : 'none';
+		var meta = stateMeta(st);
+		var dir = esc(p.dir);
+		var file = esc(p.file || '');
+
+		var chips = containers.map(function (c) {
+			var cc = c.state === 'running' ? 'ok' : (c.state === 'paused' || c.state === 'restarting' ? 'warn' : 'off');
+			var nm = c.service || c.name || '';
+			var tip = (c.name || '') + ' · ' + (c.status || '') + (c.image ? ' · ' + c.image : '');
+			return '<span class="dc-chip ' + cc + '" title="' + esc(tip) + '">' + esc(nm) + '</span>';
+		}).join('');
+		if (!chips) chips = '<span class="dc-chip off">暂无容器</span>';
+
+		var jobline = '';
+		if (p.job && p.job.running) {
+			jobline = '<div class="dc-jobline"><span class="dc-spin"></span>' +
+				esc(p.job.action_label || p.job.action || '处理') + '中…' +
+				'<button class="dc-btn" data-act="viewjob" data-dir="' + dir + '">查看输出</button></div>';
+		}
+
+		var startStop = (st.state === 'running')
+			? '<button class="dc-btn" data-act="stop" data-dir="' + dir + '" data-file="' + file + '">停止</button>'
+			: '<button class="dc-btn primary" data-act="up" data-dir="' + dir + '" data-file="' + file + '">启动</button>';
+
+		var restart = '<button class="dc-btn" data-act="restart" data-dir="' + dir + '" data-file="' + file + '"' +
+			(st.total ? '' : ' disabled') + '>重启</button>';
+
+		var extra = files.length > 1 ? ' <span class="dc-hint">(共 ' + files.length + ' 个文件)</span>' : '';
+
+		return '' +
+			'<div class="dc-card" data-dir="' + dir + '">' +
+				'<div class="dc-card-head">' +
+					'<div class="dc-card-name"><span class="dc-dot ' + meta.cls + '"></span>' + esc(p.name) + '</div>' +
+					'<span class="dc-badge ' + meta.cls + '">' + meta.text + ' ' + (st.running || 0) + '/' + (st.total || 0) + '</span>' +
+				'</div>' +
+				'<div class="dc-path">' + dir + '<br>' + file + extra + '</div>' +
+				'<div class="dc-chips">' + chips + '</div>' +
+				jobline +
+				'<div class="dc-card-foot">' +
+					startStop + restart +
+					'<button class="dc-btn" data-act="build" data-dir="' + dir + '" data-file="' + file + '">构建</button>' +
+					'<button class="dc-btn" data-act="clear" data-dir="' + dir + '" data-file="' + file + '">清理</button>' +
+					'<button class="dc-btn" data-act="logs" data-dir="' + dir + '" data-file="' + file + '">日志</button>' +
+					'<button class="dc-btn" data-act="edit" data-dir="' + dir + '" data-file="' + file + '">编辑</button>' +
+					'<button class="dc-btn danger" data-act="delete" data-dir="' + dir + '" data-file="' + file + '">删除</button>' +
+				'</div>' +
+			'</div>';
+	}
+
+	function emptyHtml() {
+		return '<div class="dc-empty">' +
+			'<strong>还没有 Compose 项目</strong><br>' +
+			'点击右上角「新建编排」输入脚本，或「上传脚本」导入已有的 compose 文件。<br>' +
+			'Suggested root: <code>' + esc(S.root || '/root/docker-compose') + '</code>' +
+			'</div>';
+	}
+
+	function render() {
+		var grid = $('#dc-grid');
+		if (!grid) return;
+		grid.innerHTML = S.projects.length ? S.projects.map(cardHtml).join('') : emptyHtml();
+		$('#dc-root').textContent = S.root || '';
+		$('#dc-count').textContent = S.projects.length;
+
+		var alert = $('#dc-alert');
+		if (!S.composeOk) {
+			alert.hidden = false;
+			alert.className = 'dc-alert';
+			alert.innerHTML = '未检测到 <code>docker compose</code> 命令，无法执行构建 / 启动等操作。<br>' +
+				'请先在路由器上安装：<code>opkg update &amp;&amp; opkg install docker-compose</code>' +
+				'（或在「设置」中指定其他调用方式）。';
+		} else if (!S.dockerOk) {
+			alert.hidden = false;
+			alert.className = 'dc-alert';
+			alert.textContent = '未检测到 docker 命令，请确认 Docker 已安装并运行。';
+		} else {
+			alert.hidden = true;
+		}
+	}
+
+	function refresh(silent) {
+		if (S.busy) return Promise.resolve();
+		S.busy = true;
+		var btn = $('#dc-refresh');
+		if (btn && !silent) btn.disabled = true;
+
+		return req('GET', 'list').then(function (j) {
+			S.projects = arr(j.projects);
+			S.root = j.root || '';
+			S.composeOk = !!(j.compose && j.compose.ok);
+			S.composeLabel = (j.compose && j.compose.label) || '';
+			S.dockerOk = !!j.docker;
+			render();
+		}).catch(function (e) {
+			toast(e.message, 'err');
+		}).then(function () {
+			S.busy = false;
+			if (btn) btn.disabled = false;
+		});
+	}
+
+	/* ------------------------------------------------------------- 执行动作 */
+
+	function runAction(dir, action, file, extra) {
+		var params = { dir: dir, action: action };
+		if (file) params.file = file;
+		if (extra && extra.volumes) params.volumes = '1';
+
+		return req('POST', 'action', params).then(function (j) {
+			toast('已开始执行：' + (j.label || action));
+			openDrawer(dir, file || '', 'job');
+		}).catch(function (e) {
+			toast(e.message, 'err');
+		});
+	}
+
+	function stopJobPoll() {
+		if (S.jobTimer) { clearInterval(S.jobTimer); S.jobTimer = null; }
+	}
+
+	function pollJob(dir, reset) {
+		stopJobPoll();
+		if (reset) {
+			S.jobOffset = 0;
+			$('#dc-log').textContent = '';
+		}
+		var grace = 15;  /* 任务刚启动时状态文件可能还没写入 */
+		var tick = function () {
+			req('GET', 'job', { dir: dir, offset: S.jobOffset }).then(function (j) {
+				if (S.drawer.dir !== dir) return;
+				if (j.text) appendLog(j.text);
+				S.jobOffset = j.offset || S.jobOffset;
+				setJobTitle(j.job);
+
+				if (j.job && j.job.state === 'idle') {
+					if (--grace <= 0) {
+						stopJobPoll();
+						toast('未能读取任务状态，请稍后刷新查看结果', 'warn');
+					}
+					return;
+				}
+
+				if (!j.job || !j.job.running) {
+					stopJobPoll();
+					if (j.job && j.job.state === 'failed') {
+						toast('执行失败，请查看输出日志', 'err');
+					} else if (j.job && j.job.state === 'done') {
+						toast('执行完成');
+					}
+					window.setTimeout(function () { refresh(true); }, 500);
+				}
+			}).catch(function (e) {
+				stopJobPoll();
+				toast(e.message, 'err');
+			});
+		};
+		tick();
+		S.jobTimer = setInterval(tick, 1200);
+	}
+
+	/* ------------------------------------------------------------- 抽屉 */
+
+	function appendLog(text) {
+		var pre = $('#dc-log');
+		if (!pre || !text) return;
+		var bottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 60;
+		pre.textContent += text;
+		if (bottom) pre.scrollTop = pre.scrollHeight;
+	}
+
+	function setJobTitle(job) {
+		var el = $('#dc-job-state');
+		if (!el) return;
+		if (!job) { el.textContent = ''; return; }
+		if (job.running) {
+			el.textContent = '● ' + (job.action_label || job.action || '执行') + '中…';
+		} else if (job.state === 'failed') {
+			el.textContent = '✖ 执行失败（退出码 ' + (job.rc == null ? '?' : job.rc) + '）';
+		} else if (job.state === 'done') {
+			el.textContent = '✔ 执行完成';
+		} else {
+			el.textContent = '';
+		}
+	}
+
+	function setTab(tab) {
+		S.drawer.tab = tab;
+		$all('#dc-tabs button').forEach(function (b) {
+			b.classList.toggle('on', b.dataset.tab === tab);
+		});
+		$('#dc-log').textContent = '';
+		if (S.logTimer) { clearInterval(S.logTimer); S.logTimer = null; }
+
+		if (tab === 'service') {
+			stopJobPoll();
+			loadServiceLogs();
+			S.logTimer = setInterval(function () {
+				if ($('#dc-log-auto') && $('#dc-log-auto').checked) loadServiceLogs();
+			}, 4000);
+		} else {
+			pollJob(S.drawer.dir, true);
+		}
+	}
+
+	function loadServiceLogs() {
+		if (!S.drawer.dir) return Promise.resolve();
+		return req('GET', 'logs', { dir: S.drawer.dir, file: S.drawer.file, tail: 300 }).then(function (j) {
+			var pre = $('#dc-log');
+			var bottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 60;
+			pre.textContent = j.text || '（暂无日志）\n';
+			if (bottom) pre.scrollTop = pre.scrollHeight;
+		}).catch(function (e) {
+			$('#dc-log').textContent = '读取日志失败：' + e.message;
+		});
+	}
+
+	function openDrawer(dir, file, tab) {
+		S.drawer.dir = dir;
+		S.drawer.file = file || '';
+		$('#dc-drawer').hidden = false;
+		$('#dc-drawer-title').textContent = dir + (file ? ' / ' + file : '');
+		setJobTitle(null);
+		setTab(tab || 'service');
+	}
+
+	function closeDrawer() {
+		if (S.jobTimer) { clearInterval(S.jobTimer); S.jobTimer = null; }
+		if (S.logTimer) { clearInterval(S.logTimer); S.logTimer = null; }
+		$('#dc-drawer').hidden = true;
+		S.drawer.dir = '';
+	}
+
+	/* ------------------------------------------------------------- 弹窗通用 */
+
+	function openModal(id) { var m = $('#' + id); if (m) m.hidden = false; }
+	function closeModal(id) { var m = $('#' + id); if (m) m.hidden = true; }
+
+	function closeAllModals() {
+		$all('.dc-modal').forEach(function (m) { m.hidden = true; });
+	}
+
+	/* ------------------------------------------------------------- 目录选择 */
+
+	function loadDirs(force) {
+		if (S.dirs.length && !force) return Promise.resolve(S.dirs);
+		return req('GET', 'dirs').then(function (j) {
+			S.dirs = arr(j.dirs);
+			if (j.root) S.root = j.root;
+			return S.dirs;
+		});
+	}
+
+	function fillDirSelect(sel, dirs, selected) {
+		if (!sel) return;
+		var html = dirs.map(function (d) {
+			return '<option value="' + esc(d.path) + '">' + esc(d.label) + '</option>';
+		}).join('');
+		html += '<option value="__custom__">自定义目录…</option>';
+		sel.innerHTML = html;
+		if (selected) {
+			var found = false;
+			$all('option', sel).forEach(function (o) { if (o.value === selected) found = true; });
+			sel.value = found ? selected : '__custom__';
+		}
+	}
+
+	function dirValue(prefix) {
+		var sel = $('#' + prefix + '-dir');
+		var custom = $('#' + prefix + '-dir-custom');
+		if (!sel) return '';
+		if (sel.value === '__custom__') return (custom && custom.value.trim()) || '';
+		return sel.value;
+	}
+
+	function syncCustom(prefix) {
+		var sel = $('#' + prefix + '-dir');
+		var box = $('#' + prefix + '-dir-custom');
+		var row = $('#' + prefix + '-custom-row');
+		var isCustom = sel && sel.value === '__custom__';
+		if (row) row.hidden = !isCustom;
+		if (isCustom && box && !box.value) box.value = S.root || '/root/docker-compose';
+	}
+
+	/* ------------------------------------------------------------- 新建项目 */
+
+	function openNew() {
+		$('#new-name').value = '';
+		$('#new-file').value = 'docker-compose.yml';
+		$('#new-tpl').value = 'blank';
+		$('#new-content').value = '';
+		$('#new-start').checked = true;
+		$('#new-preview').textContent = '';
+
+		loadDirs().then(function (dirs) {
+			fillDirSelect($('#new-dir'), dirs, S.root);
+			syncCustom('new');
+			openModal('dc-modal-new');
+			$('#new-name').focus();
+		}).catch(function (e) { toast(e.message, 'err'); });
+	}
+
+	function newTargetDir() {
+		var parent = dirValue('new').replace(/\/+$/, '');
+		var name = ($('#new-name').value || '').trim()
+			.replace(/[^\w.\-]+/g, '-')
+			.replace(/^[-.]+|[-.]+$/g, '')
+			.toLowerCase();
+		if (!name) return '';
+		return parent + '/' + name;
+	}
+
+	function updatePreview() {
+		var el = $('#new-preview');
+		if (!el) return;
+		var dir = newTargetDir();
+		el.textContent = dir ? '将创建：' + dir + '/' + ($('#new-file').value || 'docker-compose.yml') : '';
+	}
+
+	function saveNew() {
+		var dir = newTargetDir();
+		if (!dir) { toast('请填写项目名称', 'err'); return; }
+		var content = $('#new-content').value;
+		if (!content.trim()) { toast('请填写 compose 脚本内容', 'err'); return; }
+		var file = ($('#new-file').value || 'docker-compose.yml').trim();
+		var start = $('#new-start').checked;
+
+		var btn = $('#new-save');
+		btn.disabled = true;
+
+		req('POST', 'save', { dir: dir, file: file, content: content, start: start ? '1' : '0' })
+			.then(function (j) {
+				closeModal('dc-modal-new');
+				toast('已保存：' + dir);
+				if (j.warning) toast(j.warning, 'warn');
+				if (j.job) { openDrawer(dir, file, 'job'); }
+				return refresh(true);
+			})
+			.catch(function (e) { toast(e.message, 'err'); })
+			.then(function () { btn.disabled = false; });
+	}
+
+	/* ------------------------------------------------------------- 上传项目 */
+
+	function openUpload() {
+		$('#up-file').value = '';
+		$('#up-name').value = '';
+		$('#up-start').checked = true;
+		$('#up-list').textContent = '';
+
+		loadDirs().then(function (dirs) {
+			fillDirSelect($('#up-dir'), dirs, S.root);
+			syncCustom('up');
+			openModal('dc-modal-up');
+		}).catch(function (e) { toast(e.message, 'err'); });
+	}
+
+	function uploadFiles() {
+		var input = $('#up-file');
+		if (!input.files || !input.files.length) { toast('请先选择 compose 脚本文件', 'err'); return; }
+
+		var base = dirValue('up').replace(/\/+$/, '');
+		if (!base) { toast('请选择保存位置', 'err'); return; }
+
+		var name = ($('#up-name').value || '').trim().replace(/[^\w.\-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').toLowerCase();
+		var start = $('#up-start').checked;
+		var dir = name ? (base + '/' + name) : base;
+
+		var fd = new FormData();
+		if (token()) fd.append('token', token());
+		fd.append('dir', base);
+		if (name) fd.append('name', name);
+		fd.append('start', start ? '1' : '0');
+		if (input.files.length === 1) fd.append('file', input.files[0].name);
+
+		for (var i = 0; i < input.files.length; i++) {
+			fd.append('files[]', input.files[i], input.files[i].name);
+		}
+
+		var btn = $('#up-save');
+		btn.disabled = true;
+		$('#up-list').textContent = '正在上传…';
+
+		fetch(cfg.api + '?cmd=upload', { method: 'POST', body: fd, credentials: 'same-origin' })
+			.then(function (r) { return r.text().then(function (t) { return { r: r, t: t }; }); })
+			.then(function (o) {
+				var j = null;
+				try { j = JSON.parse(o.t); } catch (e) { j = null; }
+				if (!j) throw new Error('上传失败（' + o.r.status + '）');
+				if (j.ok === false) throw new Error(j.error || '上传失败');
+				closeModal('dc-modal-up');
+				toast('已上传到：' + j.dir + '（' + (j.saved || []).join(', ') + '）');
+				if (j.warning) toast(j.warning, 'warn');
+				if (j.job) { openDrawer(j.dir, (arr(j.saved)[0]) || '', 'job'); }
+				refresh(true);
+			})
+			.catch(function (e) {
+				$('#up-list').textContent = '';
+				toast(e.message, 'err');
+			})
+			.then(function () { btn.disabled = false; });
+	}
+
+	/* ------------------------------------------------------------- 清理 / 删除 */
+
+	function openDel(dir, file, mode) {
+		S.del = { dir: dir, file: file || '', mode: mode };
+
+		var isDelete = mode === 'delete';
+		$('#del-title').textContent = isDelete ? '删除 Compose 项目' : '清理（停止并移除容器）';
+		$('#del-path').textContent = dir;
+
+		$('#del-row-files').hidden = !isDelete;
+		$('#del-files').checked = isDelete;
+		$('#del-volumes').checked = false;
+		$('#del-ok').textContent = isDelete ? '删除' : '开始清理';
+		$('#del-ok').className = 'cbi-button ' + (isDelete ? 'cbi-button-remove' : 'cbi-button-apply');
+
+		openModal('dc-modal-del');
+	}
+
+	function doDel() {
+		var d = S.del;
+		var volumes = $('#del-volumes').checked;
+
+		if (d.mode === 'delete') {
+			var rmdir = $('#del-files').checked;
+			req('POST', 'delete', { dir: d.dir, rmdir: rmdir ? '1' : '0', volumes: volumes ? '1' : '0' })
+				.then(function (j) {
+					closeModal('dc-modal-del');
+					if (j.deleted) { toast('已删除'); return refresh(true); }
+					toast('已开始删除…');
+					openDrawer(d.dir, d.file, 'job');
+				})
+				.catch(function (e) { toast(e.message, 'err'); });
+		} else {
+			closeModal('dc-modal-del');
+			runAction(d.dir, 'down', d.file, { volumes: volumes });
+		}
+	}
+
+	/* ------------------------------------------------------------- 目录浏览 */
+
+	function openBrowse(targetPrefix) {
+		S.browse.target = targetPrefix;
+		S.browse.path = dirValue(targetPrefix) || S.root || '/';
+		browseTo(S.browse.path);
+	}
+
+	function browseTo(path) {
+		req('GET', 'browse', { path: path }).then(function (j) {
+			S.browse.path = j.path;
+			$('#brow-path').value = j.path;
+			$('#brow-warn').hidden = !!j.writable;
+
+			var rows = [];
+			if (j.parent && j.parent !== j.path) {
+				rows.push('<div class="dc-brow-row" data-path="' + esc(j.parent) + '"><span class="dc-brow-ico">↩</span><span>上级目录</span></div>');
+			}
+			(arr(j.dirs)).forEach(function (d) {
+				rows.push('<div class="dc-brow-row" data-path="' + esc(d.path) + '"><span class="dc-brow-ico">📁</span><span>' + esc(d.name) + '</span></div>');
+			});
+			if (!rows.length) rows.push('<div class="dc-brow-row"><span class="dc-hint">该目录下没有子目录</span></div>');
+
+			$('#brow-list').innerHTML = rows.join('');
+			openModal('dc-modal-brow');
+		}).catch(function (e) { toast(e.message, 'err'); });
+	}
+
+	function pickBrowse() {
+		var p = $('#brow-path').value.trim();
+		if (!p) return;
+		var prefix = S.browse.target;
+		var sel = $('#' + prefix + '-dir');
+		if (sel) sel.value = '__custom__';
+		syncCustom(prefix);
+		var box = $('#' + prefix + '-dir-custom');
+		if (box) box.value = p;
+		closeModal('dc-modal-brow');
+	}
+
+	/* ------------------------------------------------------------- 事件绑定 */
+
+	function bind() {
+		on($('#dc-refresh'), 'click', function () { refresh(); });
+		on($('#dc-new'), 'click', openNew);
+		on($('#dc-upload'), 'click', openUpload);
+
+		on($('#dc-grid'), 'click', function (ev) {
+			var btn = ev.target.closest('button[data-act]');
+			if (!btn) return;
+			var dir = btn.dataset.dir;
+			var file = btn.dataset.file || '';
+			var act = btn.dataset.act;
+
+			if (act === 'up' || act === 'stop' || act === 'restart' || act === 'build') {
+				btn.disabled = true;
+				runAction(dir, act, file).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
+			} else if (act === 'clear') {
+				openDel(dir, file, 'clear');
+			} else if (act === 'delete') {
+				openDel(dir, file, 'delete');
+			} else if (act === 'logs') {
+				openDrawer(dir, file, 'service');
+			} else if (act === 'viewjob') {
+				openDrawer(dir, file, 'job');
+			} else if (act === 'edit') {
+				location.href = cfg.edit + '?dir=' + encodeURIComponent(dir) + '&file=' + encodeURIComponent(file);
+			}
+		});
+
+		/* 弹窗关闭 */
+		$all('[data-close]').forEach(function (el) {
+			on(el, 'click', function () {
+				var id = el.dataset.close;
+				if (id) closeModal(id); else closeAllModals();
+			});
+		});
+
+		/* 新建 */
+		on($('#new-tpl'), 'change', function () {
+			var t = TEMPLATES[this.value];
+			if (t) $('#new-content').value = t;
+			updatePreview();
+		});
+		on($('#new-name'), 'input', updatePreview);
+		on($('#new-file'), 'input', updatePreview);
+		on($('#new-dir'), 'change', function () { syncCustom('new'); updatePreview(); });
+		on($('#new-browse'), 'click', function () { openBrowse('new'); });
+		on($('#new-save'), 'click', saveNew);
+
+		/* 上传 */
+		on($('#up-file'), 'change', function () {
+			var names = [];
+			for (var i = 0; i < this.files.length; i++) {
+				names.push(this.files[i].name + '（' + fmtSize(this.files[i].size) + '）');
+			}
+			$('#up-list').textContent = names.join('，');
+			if (this.files.length === 1 && !$('#up-name').value) {
+				var base = this.files[0].name.replace(/\.(ya?ml)$/i, '');
+				if (base && base !== 'docker-compose' && base !== 'compose') $('#up-name').value = base;
+			}
+		});
+		on($('#up-dir'), 'change', function () { syncCustom('up'); });
+		on($('#up-browse'), 'click', function () { openBrowse('up'); });
+		on($('#up-save'), 'click', uploadFiles);
+
+		/* 删除 / 清理 */
+		on($('#del-ok'), 'click', doDel);
+
+		/* 目录浏览 */
+		on($('#brow-list'), 'click', function (ev) {
+			var row = ev.target.closest('.dc-brow-row');
+			if (!row || !row.dataset.path) return;
+			browseTo(row.dataset.path);
+		});
+		on($('#brow-go'), 'click', function () { browseTo($('#brow-path').value.trim() || '/'); });
+		on($('#brow-pick'), 'click', pickBrowse);
+
+		/* 抽屉 */
+		on($('#dc-drawer-close'), 'click', closeDrawer);
+		$all('#dc-tabs button').forEach(function (b) {
+			on(b, 'click', function () { setTab(b.dataset.tab); });
+		});
+		on($('#dc-log-clear'), 'click', function () {
+			$('#dc-log').textContent = '';
+		});
+
+		/* 快捷键 esc 关闭 */
+		document.addEventListener('keydown', function (ev) {
+			if (ev.key === 'Escape') {
+				closeAllModals();
+				if (!$('#dc-drawer').hidden) closeDrawer();
+			}
+		});
+	}
+
+	/* ------------------------------------------------------------- 编辑器页面 */
+
+	function initEdit(opts) {
+		cfg = Object.assign(cfg, opts);
+
+		var qs = new URLSearchParams(location.search);
+		S.edit.dir = qs.get('dir') || '';
+		S.edit.file = qs.get('file') || 'docker-compose.yml';
+
+		$('#dc-edit-path').textContent = S.edit.dir + ' / ' + S.edit.file;
+
+		var ta = $('#dc-edit-content');
+		on(ta, 'keydown', function (ev) {
+			if (ev.key === 'Tab') {
+				ev.preventDefault();
+				var s = this.selectionStart, e = this.selectionEnd;
+				this.value = this.value.slice(0, s) + '  ' + this.value.slice(e);
+				this.selectionStart = this.selectionEnd = s + 2;
+			}
+		});
+		on(ta, 'input', function () {
+			$('#dc-edit-count').textContent = this.value.split('\n').length + ' 行 / ' + this.value.length + ' 字符';
+		});
+
+		on($('#dc-edit-save'), 'click', function () { saveEdit(false); });
+		on($('#dc-edit-start'), 'click', function () { saveEdit(true); });
+		on($('#dc-edit-check'), 'click', checkEdit);
+		on($('#dc-edit-reload'), 'click', loadEdit);
+
+		loadEdit();
+	}
+
+	function loadEdit() {
+		$('#dc-edit-status').textContent = '正在读取…';
+		req('GET', 'read', { dir: S.edit.dir, file: S.edit.file }).then(function (j) {
+			var ta = $('#dc-edit-content');
+			ta.value = j.content || '';
+			$('#dc-edit-count').textContent = ta.value.split('\n').length + ' 行 / ' + ta.value.length + ' 字符';
+			$('#dc-edit-status').textContent = '已加载';
+		}).catch(function (e) {
+			$('#dc-edit-status').textContent = '读取失败：' + e.message;
+			toast(e.message, 'err');
+		});
+	}
+
+	function saveEdit(start) {
+		var content = $('#dc-edit-content').value;
+		$('#dc-edit-status').textContent = '正在保存…';
+
+		req('POST', 'save', {
+			dir: S.edit.dir,
+			file: S.edit.file,
+			content: content,
+			start: start ? '1' : '0'
+		}).then(function (j) {
+			$('#dc-edit-status').textContent = '已保存';
+			if (j.warning) {
+				toast(j.warning, 'warn');
+				$('#dc-edit-status').textContent = '已保存，但启动失败';
+				return;
+			}
+			if (j.job) {
+				toast('已保存并开始启动…');
+				window.setTimeout(function () { location.href = cfg.list; }, 900);
+			} else {
+				toast('已保存');
+			}
+		}).catch(function (e) {
+			$('#dc-edit-status').textContent = '保存失败';
+			toast(e.message, 'err');
+		});
+	}
+
+	function checkEdit() {
+		$('#dc-edit-status').textContent = '正在校验…';
+		req('POST', 'check', { dir: S.edit.dir, file: S.edit.file }).then(function (j) {
+			if (j.valid) {
+				$('#dc-edit-status').textContent = '校验通过';
+				toast('Compose 语法校验通过');
+			} else {
+				$('#dc-edit-status').textContent = '校验未通过';
+				toast('校验未通过：\n' + (j.output || ''), 'err');
+			}
+		}).catch(function (e) {
+			$('#dc-edit-status').textContent = '校验失败';
+			toast(e.message, 'err');
+		});
+	}
+
+	/* ------------------------------------------------------------- 入口 */
+
+	function init(opts) {
+		cfg = Object.assign(cfg, opts);
+		applyTheme();
+		bind();
+		refresh();
+	}
+
+	window.DockermanCompose = {
+		init: init,
+		initEdit: initEdit,
+		refresh: refresh
+	};
+})();
+
+</script>
+<script>
+DockermanCompose.init({
+	api: '/mock/compose_api',
+	edit: '#',
+	list: '#',
+	config: '#',
+	token: 'preview'
+});
+</script>
+</body>
+</html>
